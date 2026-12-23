@@ -1,0 +1,45 @@
+plugins {
+    id 'com.gtnewhorizons.gtnhconvention'
+}
+
+ext.modVersion = '0.1.0-dev'
+version = modVersion
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.withType(Test).configureEach {
+    useJUnit()
+}
+// Prefer an existing local development mirror when available.
+def localMirror = new File(gradle.gradleUserHomeDir, 'dev02-maven-mirror')
+if (localMirror.isDirectory()) {
+    def mirrorRepo = repositories.maven { name = 'LocalDevelopmentMirror'; url = uri(localMirror) }
+    repositories.remove(mirrorRepo)
+    repositories.addFirst(mirrorRepo)
+}
+checkstyle { configFile = file('config/checkstyle/checkstyle.xml') }
+
+tasks.named('runServer') { standardInput = System.in }
+
+// The existing development mirror stores the Forge universal artifact without a POM.
+def forgeMirror = new File(gradle.gradleUserHomeDir, 'dev02-maven-mirror')
+if (forgeMirror.isDirectory()) {
+    def forgeRepo = repositories.ivy {
+        name = 'LocalForgeUniversal'
+        url = uri(forgeMirror)
+        patternLayout {
+            m2compatible = true
+            artifact '[organisation]/[module]/[revision]/[artifact]-[revision](-[classifier]).[ext]'
+        }
+        metadataSources { artifact() }
+        content { includeModule('net.minecraftforge', 'forge'); onlyForConfigurations('forgeUniversal') }
+    }
+    repositories.remove(forgeRepo)
+    repositories.addFirst(forgeRepo)
+}
